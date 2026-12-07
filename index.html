@@ -1,0 +1,1222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Logic Gate Simulator</title>
+<style>
+  :root {
+    --bg-deep: #0B1120;
+    --bg-panel: #1E293B;
+    --border: #334155;
+    --accent: #38BDF8;
+    --text-main: #F8FAFC;
+    --text-dim: #94A3B8;
+    --status-on: #22C55E;
+    --status-warn: #F59E0B;
+    --switch-off: #475569;
+    --switch-on: #22C55E;
+    --led-off: #1E293B;
+    --led-on: #F472B6;
+    --const-off: #92400E;
+    --const-on: #FBBF24;
+    --pin-in: #F472B6;
+    --pin-out: #22C55E;
+    --pin-bus: #A78BFA;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg-deep);
+    color: var(--text-main);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  header {
+    background: var(--bg-panel);
+    border-bottom: 1px solid var(--border);
+    padding: 0.75rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-shrink: 0;
+  }
+
+  h1 { font-size: 1.1rem; font-weight: 600; color: var(--text-main); letter-spacing: -0.02em; }
+  .subtitle { font-size: 0.8rem; color: var(--text-dim); }
+
+  main { flex: 1; display: flex; overflow: hidden; position: relative; }
+
+  aside {
+    width: 260px;
+    background: var(--bg-panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    overflow-y: auto;
+  }
+
+  aside h2 {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--text-dim);
+    padding: 1.25rem 1rem 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .palette { padding: 0 1rem 1rem; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+
+  .palette button {
+    background: #1E293B;
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    padding: 0.6rem 0.75rem;
+    border-radius: 0.4rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .palette button:hover { background: var(--border); border-color: #475569; }
+  .palette button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg-deep);
+    font-weight: 600;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.3);
+  }
+
+  .pin-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--border); flex-shrink: 0;
+  }
+  .pin-dot.input { background: var(--pin-in); }
+  .pin-dot.output { background: var(--pin-out); }
+  .pin-dot.bus { background: var(--pin-bus); }
+
+  .canvas-wrapper {
+    flex: 1;
+    background: var(--bg-deep);
+    position: relative;
+    overflow: auto;
+  }
+
+  canvas { display: block; }
+
+  .controls {
+    background: var(--bg-panel);
+    border-top: 1px solid var(--border);
+    padding: 0.625rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+  }
+
+  .btn-group { display: flex; gap: 0.25rem; }
+
+  .btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text-dim);
+    padding: 0.4rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    border-radius: 0.3rem;
+    transition: all 0.15s;
+  }
+
+  .btn:hover { background: var(--border); color: var(--text-main); border-color: var(--border); }
+  .btn.active { background: var(--accent); color: var(--bg-deep); border-color: var(--accent); }
+  .btn.danger { color: #F87171; }
+  .btn.danger:hover { background: #7F1D1D; color: var(--text-main); border-color: #EF4444; }
+
+  .status { margin-left: auto; font-size: 0.75rem; color: var(--text-dim); }
+  .status .value { color: var(--text-main); font-weight: 600; }
+
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(11, 17, 32, 0.8);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+  }
+
+  .modal {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    width: 400px;
+    max-width: 90vw;
+  }
+
+  .modal h3 { font-size: 0.9rem; margin-bottom: 1rem; color: var(--text-main); font-weight: 600; }
+  .modal label { display: block; font-size: 0.75rem; color: var(--text-dim); margin-bottom: 0.5rem; }
+  .modal input {
+    width: 100%;
+    background: var(--bg-deep);
+    border: 1px solid var(--border);
+    color: var(--text-main);
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.3rem;
+    margin-bottom: 1rem;
+    font-size: 0.85rem;
+  }
+  .modal input:focus { outline: none; border-color: var(--accent); }
+  .modal .actions { display: flex; gap: 0.5rem; justify-content: flex-end; }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg-deep); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:center;gap:0.5rem;">
+    <div style="width:8px;height:8px;border-radius:50%;background:var(--status-on);box-shadow:0 0 8px var(--status-on);"></div>
+    <div>
+      <h1>Logic Gate Simulator</h1>
+      <div class="subtitle">Schematic Capture & Digital Simulation</div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <h2>Gates</h2>
+    <div class="palette" id="paletteGates"></div>
+    <h2>IO / Const</h2>
+    <div class="palette" id="paletteIO"></div>
+    <h2>Wires</h2>
+    <div class="palette" id="paletteWires"></div>
+  </aside>
+
+  <div class="canvas-wrapper" id="canvasWrapper">
+    <canvas id="canvas" width="2000" height="2000"></canvas>
+  </div>
+</main>
+
+<div class="controls">
+  <div class="btn-group">
+    <button class="btn active" id="toolSelect" title="Select / move / edit (V)">Select</button>
+    <button class="btn" id="toolWire" title="Wire tool (W)">Wire</button>
+    <button class="btn" id="toolJunction" title="Junction tool (J)">Junction</button>
+    <button class="btn danger" id="toolDelete" title="Delete (X)">Delete</button>
+  </div>
+  <button class="btn" id="btnRun" title="Run simulation (Space)">Run</button>
+  <button class="btn" id="btnStep" title="Step once (S)">Step</button>
+  <button class="btn" id="btnClear" title="Clear circuit">Clear</button>
+  <button class="btn" id="btnSave" title="Save circuit">Save</button>
+  <button class="btn" id="btnLoad" title="Load circuit">Load</button>
+  <div class="status">
+    Sim: <span class="value" id="simStatus">Stopped</span> &bull;
+    Comps: <span class="value" id="gateCount">0</span> &bull;
+    Wires: <span class="value" id="wireCount">0</span> &bull;
+    Junc: <span class="value" id="juncCount">0</span>
+  </div>
+</div>
+
+<div class="modal-overlay" id="saveModal">
+  <div class="modal">
+    <h3>Save Circuit</h3>
+    <label for="saveName">Filename</label>
+    <input type="text" id="saveName" value="circuit.json">
+    <div class="actions">
+      <button class="btn" id="btnSaveCancel">Cancel</button>
+      <button class="btn active" id="btnSaveConfirm">Download</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="loadModal">
+  <div class="modal">
+    <h3>Load Circuit</h3>
+    <label for="loadFile">Select .json file</label>
+    <input type="file" id="loadFile" accept=".json">
+    <div class="actions">
+      <button class="btn" id="btnLoadCancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="labelModal">
+  <div class="modal">
+    <h3>Rename Component</h3>
+    <label for="labelInput">Label</label>
+    <input type="text" id="labelInput">
+    <div class="actions">
+      <button class="btn" id="btnLabelCancel">Cancel</button>
+      <button class="btn active" id="btnLabelConfirm">Apply</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ========================================================================
+   Logic Gate Simulator - unified node model with schematic shapes
+   ======================================================================== */
+
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const wrapper = document.getElementById('canvasWrapper');
+
+const COMP_WIDTH = 80;
+const COMP_HEIGHT = 60;
+const PIN_R = 5;
+const WIRE_CURVE = 40;
+
+const GATE_DEFS = {
+  AND:  { label: 'AND',  inputs: 2, fn: (a, b) => a & b },
+  OR:   { label: 'OR',   inputs: 2, fn: (a, b) => a | b },
+  NOT:  { label: 'NOT',  inputs: 1, fn: (a) => 1 - a },
+  NAND: { label: 'NAND', inputs: 2, fn: (a, b) => 1 - (a & b) },
+  NOR:  { label: 'NOR',  inputs: 2, fn: (a, b) => 1 - (a | b) },
+  XOR:  { label: 'XOR',  inputs: 2, fn: (a, b) => a ^ b },
+  XNOR: { label: 'XNOR', inputs: 2, fn: (a, b) => 1 - (a ^ b) },
+};
+
+const COMP_DEFS = {
+  switch:   { label: 'Switch',  kind: 'switch',   inputs: 0, outputs: 1 },
+  led:      { label: 'LED',     kind: 'led',      inputs: 1, outputs: 0 },
+  const0:   { label: 'Const 0', kind: 'constant', inputs: 0, outputs: 1, value: 0 },
+  const1:   { label: 'Const 1', kind: 'constant', inputs: 0, outputs: 1, value: 1 },
+  port_in:  { label: 'Input',   kind: 'port_in',  inputs: 0, outputs: 1 },
+  port_out: { label: 'Output',  kind: 'port_out', inputs: 1, outputs: 0 },
+};
+
+const STATE = {
+  tool: 'select',
+  components: [],
+  wires: [],
+  junctions: [],
+  nextId: 1,
+  running: false,
+  wireStart: null,
+  wireBus: false,
+  drag: null,
+  dragJun: null,
+  dragBend: null,
+  hoverComp: null,
+  lastClickTime: 0,
+  lastClickComp: null,
+  labelTarget: null,
+};
+
+let animFrame = null;
+
+// ---------- Helpers ----------
+function newId() { return STATE.nextId++; }
+function getComp(id) { return STATE.components.find(c => c.id === id); }
+function getJun(id) { return STATE.junctions.find(j => j.id === id); }
+
+function compDefFor(type) {
+  if (GATE_DEFS[type]) return { ...GATE_DEFS[type], kind: 'gate' };
+  if (COMP_DEFS[type]) return COMP_DEFS[type];
+  return null;
+}
+
+function createComponent(type, x, y) {
+  const def = compDefFor(type);
+  if (!def) return null;
+  const w = (def.kind === 'switch' || def.kind === 'constant' || def.kind === 'port_in') ? 100 : COMP_WIDTH;
+  const h = COMP_HEIGHT;
+  return {
+    id: newId(),
+    type,
+    kind: def.kind,
+    label: def.label,
+    x: x - w / 2, y: y - h / 2,
+    width: w, height: h,
+    inputs: new Array(def.inputs || 0).fill(0),
+    outputs: new Array(def.outputs || 0).fill(0),
+    value: def.kind === 'constant' ? def.value : (def.kind === 'port_in' ? 1 : 0),
+    userLabel: '',
+  };
+}
+
+function removeComp(id) {
+  STATE.components = STATE.components.filter(c => c.id !== id);
+  STATE.wires = STATE.wires.filter(w => {
+    const outOk = !(w.from.type === 'comp' && w.from.compId === id);
+    const inOk = !(w.to.type === 'comp' && w.to.compId === id);
+    return outOk && inOk;
+  });
+  if (STATE.hoverComp === id) STATE.hoverComp = null;
+  if (STATE.labelTarget === id) STATE.labelTarget = null;
+}
+
+function removeJunction(jid) {
+  STATE.junctions = STATE.junctions.filter(j => j.id !== jid);
+  STATE.wires = STATE.wires.filter(w => {
+    const outOk = !(w.from.type === 'junction' && w.from.junctionId === jid);
+    const inOk = !(w.to.type === 'junction' && w.to.junctionId === jid);
+    return outOk && inOk;
+  });
+}
+
+// ---------- Geometry ----------
+function pinPosition(comp, side, index, total) {
+  const spacing = comp.height / Math.max(total + 1, 2);
+  const ny = comp.y + spacing * (index + 1);
+  const nx = side === 'input' ? comp.x : comp.x + comp.width;
+  return { x: nx, y: ny };
+}
+
+function endpointPos(ep) {
+  if (ep.type === 'comp') {
+    const c = getComp(ep.compId);
+    if (!c) return null;
+    const total = ep.side === 'input' ? c.inputs.length : c.outputs.length;
+    return pinPosition(c, ep.side, ep.pinIndex, total);
+  } else {
+    const j = getJun(ep.junctionId);
+    if (!j) return null;
+    return { x: j.x, y: j.y };
+  }
+}
+
+function rectContains(comp, mx, my) {
+  return mx >= comp.x - 6 && mx <= comp.x + comp.width + 6 &&
+         my >= comp.y - 6 && my <= comp.y + comp.height + 6;
+}
+
+function findPinAt(comp, mx, my) {
+  for (let i = 0; i < comp.inputs.length; i++) {
+    const p = pinPosition(comp, 'input', i, comp.inputs.length);
+    if (Math.hypot(mx - p.x, my - p.y) <= PIN_R + 5) return { side: 'input', index: i };
+  }
+  for (let i = 0; i < comp.outputs.length; i++) {
+    const p = pinPosition(comp, 'output', i, comp.outputs.length);
+    if (Math.hypot(mx - p.x, my - p.y) <= PIN_R + 5) return { side: 'output', index: i };
+  }
+  return null;
+}
+
+function findCompAt(mx, my) {
+  for (let i = STATE.components.length - 1; i >= 0; i--) {
+    if (rectContains(STATE.components[i], mx, my)) return STATE.components[i];
+  }
+  return null;
+}
+
+function findJunctionAt(mx, my) {
+  for (let i = STATE.junctions.length - 1; i >= 0; i--) {
+    const j = STATE.junctions[i];
+    if (Math.hypot(mx - j.x, my - j.y) < 10) return j;
+  }
+  return null;
+}
+
+function findBendAt(mx, my) {
+  for (const w of STATE.wires) {
+    if (!w.bends) continue;
+    for (let i = 0; i < w.bends.length; i++) {
+      const b = w.bends[i];
+      if (Math.hypot(mx - b.x, my - b.y) < 8) return { wireId: w.id, bendIndex: i };
+    }
+  }
+  return null;
+}
+
+// ---------- Signal resolution ----------
+function wireSourceValue(w) {
+  if (w.from.type === 'comp') {
+    const c = getComp(w.from.compId);
+    return c ? (c.outputs[w.from.pinIndex] ?? 0) : 0;
+  }
+  const j = getJun(w.from.junctionId);
+  return j ? (j.value ?? 0) : 0;
+}
+
+function inputValue(compId, pinIndex) {
+  let val = 0;
+  for (const w of STATE.wires) {
+    if (w.to.type === 'comp' && w.to.compId === compId && w.to.pinIndex === pinIndex) {
+      val = wireSourceValue(w);
+    }
+  }
+  return val;
+}
+
+function computeCompLevel(c) {
+  const def = compDefFor(c.type);
+  if (!def) return 0;
+  if (def.kind === 'switch' || def.kind === 'constant' || def.kind === 'port_in') return c.value;
+  if (def.kind === 'led' || def.kind === 'port_out') return inputValue(c.id, 0);
+  const ins = [];
+  for (let i = 0; i < def.inputs; i++) ins.push(inputValue(c.id, i));
+  return def.fn(...ins) ? 1 : 0;
+}
+
+function stepSimulation() {
+  const iters = Math.max(4, STATE.components.length + STATE.junctions.length + 2);
+  for (let it = 0; it < iters; it++) {
+    STATE.junctions.forEach(j => {
+      let v = 0;
+      for (const w of STATE.wires) {
+        if (w.to.type === 'junction' && w.to.junctionId === j.id) {
+          v = v | wireSourceValue(w);
+        }
+      }
+      j.value = v;
+    });
+    STATE.components.forEach(c => {
+      const level = computeCompLevel(c);
+      if (c.kind === 'switch' || c.kind === 'constant' || c.kind === 'port_in') {
+        c.outputs = [c.value];
+      } else if (c.kind === 'gate') {
+        c.outputs = [level];
+      } else {
+        c.value = level;
+      }
+    });
+  }
+}
+
+function runLoop() {
+  if (!STATE.running) return;
+  stepSimulation();
+  draw();
+  animFrame = requestAnimationFrame(runLoop);
+}
+
+// ---------- Wire geometry/render ----------
+function wireSegments(w) {
+  const a = endpointPos(w.from);
+  const b = endpointPos(w.to);
+  if (!a || !b) return null;
+  const pts = [a, ...(w.bends || []), b];
+  return pts;
+}
+
+function drawWire(w) {
+  const pts = wireSegments(w);
+  if (!pts) return;
+  const active = wireSourceValue(w) === 1;
+  const isBus = !!w.isBus;
+
+  let color;
+  if (isBus) color = active ? '#A78BFA' : '#7C3AED';
+  else color = active ? '#22C55E' : '#94A3B8';
+
+  ctx.lineWidth = isBus ? 4 : 2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = color;
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i], p1 = pts[i + 1];
+    const cp1x = p0.x + WIRE_CURVE, cp1y = p0.y;
+    const cp2x = p1.x - WIRE_CURVE, cp2y = p1.y;
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p1.x, p1.y);
+    ctx.stroke();
+    if (i === pts.length - 2) drawArrowHead(cp2x, cp2y, p1.x, p1.y, color);
+  }
+
+  (w.bends || []).forEach(b => {
+    ctx.beginPath();
+    ctx.fillStyle = active ? (isBus ? '#C4B5FD' : '#86EFAC') : (isBus ? '#8B5CF6' : '#CBD5E1');
+    ctx.arc(b.x, b.y, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0B1120';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+}
+
+function drawArrowHead(cx1, cy1, cx2, cy2, color) {
+  const dx = cx2 - cx1, dy = cy2 - cy1;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len, uy = dy / len, s = 5;
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(cx2, cy2);
+  ctx.lineTo(cx2 - ux * s + uy * s * 0.4, cy2 - uy * s - ux * s * 0.4);
+  ctx.lineTo(cx2 - ux * s - uy * s * 0.4, cy2 - uy * s + ux * s * 0.4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+// ---------- Component render ----------
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawComponent(c) {
+  const def = compDefFor(c.type);
+  const k = def.kind;
+  const isGate = k === 'gate';
+
+  let active = false;
+  if (k === 'led' || k === 'port_out') active = c.value === 1;
+  else if (k === 'switch' || k === 'constant' || k === 'port_in') active = c.value === 1;
+  else active = (c.outputs[0] ?? 0) === 1;
+
+  ctx.save();
+  ctx.translate(c.x, c.y);
+
+  let fill = '#1E293B', stroke = '#334155';
+  if (k === 'switch') fill = '#2D3748';
+  if (k === 'port_in') fill = '#12331F';
+  if (k === 'port_out') fill = '#3A1717';
+  if (k === 'constant') fill = '#3B2F13';
+  if (active) {
+    if (k === 'led') stroke = '#F472B6';
+    else if (k === 'port_in') stroke = '#22C55E';
+    else if (k === 'port_out') stroke = '#EF4444';
+    else stroke = '#38BDF8';
+  }
+
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 2;
+
+  if (isGate) {
+    drawGateShape(c, c.type);
+  } else {
+    roundRect(0, 0, c.width, c.height, 6);
+  }
+  ctx.fill();
+  ctx.stroke();
+
+  const cx = c.width / 2, cy = c.height / 2;
+
+  if (isGate) {
+    drawGateSymbol(c, c.type, cx, cy, active);
+  } else if (k === 'switch') {
+    ctx.fillStyle = active ? '#22C55E' : '#475569';
+    ctx.beginPath(); ctx.arc(cx, cy - 3, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0B1120';
+    ctx.font = 'bold 11px system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(c.value ? '1' : '0', cx, cy - 3);
+  } else if (k === 'led') {
+    ctx.beginPath();
+    ctx.fillStyle = active ? '#F472B6' : '#1E293B';
+    ctx.arc(cx, cy - 3, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = active ? '#F472B6' : '#475569';
+    ctx.lineWidth = 2; ctx.stroke();
+  } else if (k === 'constant') {
+    ctx.fillStyle = active ? '#FBBF24' : '#92400E';
+    ctx.beginPath(); ctx.arc(cx, cy - 3, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0B1120';
+    ctx.font = 'bold 11px system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(c.value ? '1' : '0', cx, cy - 3);
+  } else if (k === 'port_in') {
+    ctx.fillStyle = active ? '#22C55E' : '#475569';
+    ctx.beginPath(); ctx.arc(cx, cy - 3, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0B1120';
+    ctx.font = 'bold 10px system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(c.value ? '1' : '0', cx, cy - 3);
+  } else if (k === 'port_out') {
+    ctx.fillStyle = active ? '#EF4444' : '#475569';
+    ctx.beginPath(); ctx.arc(cx, cy - 3, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0B1120';
+    ctx.font = 'bold 11px system-ui';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(c.value ? '1' : '0', cx, cy - 3);
+  }
+
+  // bottom label
+  ctx.fillStyle = '#CBD5E1';
+  ctx.font = '10px system-ui';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'bottom';
+  ctx.fillText(c.userLabel || c.label, cx, c.height - 2);
+
+  // pins
+  for (let i = 0; i < c.inputs.length; i++) {
+    const p = pinPosition(c, 'input', i, c.inputs.length);
+    ctx.beginPath();
+    ctx.fillStyle = '#F472B6';
+    ctx.arc(p.x - c.x, p.y - c.y, PIN_R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0B1120'; ctx.lineWidth = 1; ctx.stroke();
+  }
+  for (let i = 0; i < c.outputs.length; i++) {
+    const p = pinPosition(c, 'output', i, c.outputs.length);
+    const outActive = (c.outputs[i] ?? 0) === 1;
+    ctx.beginPath();
+    ctx.fillStyle = outActive ? '#22C55E' : '#64748B';
+    ctx.arc(p.x - c.x, p.y - c.y, PIN_R, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0B1120'; ctx.lineWidth = 1; ctx.stroke();
+  }
+
+  ctx.restore();
+
+  const dragging = (STATE.drag && STATE.drag.compId === c.id);
+  if ((STATE.hoverComp === c.id && !dragging) || dragging) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.strokeStyle = dragging ? '#38BDF8' : '#94A3B8';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    if (isGate) drawGateShape(c, c.type);
+    else roundRect(0, 0, c.width, c.height, 6);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+}
+
+function drawGateShape(c, type) {
+  const w = c.width, h = c.height;
+  const r = 6;
+
+  if (type === 'AND') {
+    ctx.beginPath();
+    ctx.moveTo(0, r);
+    ctx.lineTo(0, h - r);
+    ctx.quadraticCurveTo(0, h, r, h);
+    ctx.lineTo(w * 0.55, h);
+    ctx.bezierCurveTo(w * 0.85, h, w * 0.85, 0, w * 0.55, 0);
+    ctx.lineTo(r, 0);
+    ctx.quadraticCurveTo(0, 0, 0, r);
+    ctx.closePath();
+  } else if (type === 'NAND') {
+    ctx.beginPath();
+    ctx.moveTo(0, r);
+    ctx.lineTo(0, h - r);
+    ctx.quadraticCurveTo(0, h, r, h);
+    ctx.lineTo(w * 0.55, h);
+    ctx.bezierCurveTo(w * 0.85, h, w * 0.85, 0, w * 0.55, 0);
+    ctx.lineTo(r, 0);
+    ctx.quadraticCurveTo(0, 0, 0, r);
+    ctx.closePath();
+  } else if (type === 'OR') {
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.15);
+    ctx.bezierCurveTo(w * 0.28, h * 0.15, w * 0.28, h * 0.5, w * 0.28, h * 0.5);
+    ctx.bezierCurveTo(w * 0.28, h * 0.5, w * 0.28, h * 0.85, w * 0.28, h * 0.85);
+    ctx.bezierCurveTo(w * 0.55, h * 0.95, w, h * 0.5, w * 0.55, h * 0.15);
+    ctx.closePath();
+  } else if (type === 'NOR') {
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.15);
+    ctx.bezierCurveTo(w * 0.28, h * 0.15, w * 0.28, h * 0.5, w * 0.28, h * 0.5);
+    ctx.bezierCurveTo(w * 0.28, h * 0.5, w * 0.28, h * 0.85, w * 0.28, h * 0.85);
+    ctx.bezierCurveTo(w * 0.55, h * 0.95, w, h * 0.5, w * 0.55, h * 0.15);
+    ctx.closePath();
+  } else if (type === 'XOR') {
+    ctx.beginPath();
+    ctx.moveTo(w * 0.08, h * 0.1);
+    ctx.bezierCurveTo(w * 0.22, h * 0.1, w * 0.22, h * 0.5, w * 0.22, h * 0.5);
+    ctx.bezierCurveTo(w * 0.22, h * 0.5, w * 0.22, h * 0.9, w * 0.22, h * 0.9);
+    ctx.bezierCurveTo(w * 0.5, h * 0.95, w, h * 0.5, w * 0.5, h * 0.1);
+    ctx.closePath();
+  } else if (type === 'XNOR') {
+    ctx.beginPath();
+    ctx.moveTo(w * 0.08, h * 0.1);
+    ctx.bezierCurveTo(w * 0.22, h * 0.1, w * 0.22, h * 0.5, w * 0.22, h * 0.5);
+    ctx.bezierCurveTo(w * 0.22, h * 0.5, w * 0.22, h * 0.9, w * 0.22, h * 0.9);
+    ctx.bezierCurveTo(w * 0.5, h * 0.95, w, h * 0.5, w * 0.5, h * 0.1);
+    ctx.closePath();
+  } else if (type === 'NOT') {
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.1);
+    ctx.lineTo(w * 0.65, h * 0.5);
+    ctx.lineTo(0, h * 0.9);
+    ctx.closePath();
+  }
+}
+
+function drawGateSymbol(c, type, cx, cy, active) {
+  const symbolColor = active ? '#38BDF8' : '#CBD5E1';
+  const w = c.width, h = c.height;
+
+  if (type === 'NOT') {
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.1);
+    ctx.lineTo(w * 0.65, h * 0.5);
+    ctx.lineTo(0, h * 0.9);
+    ctx.closePath();
+    ctx.strokeStyle = symbolColor;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = symbolColor;
+    ctx.font = 'bold 12px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('1', cx, cy - 3);
+  } else {
+    ctx.fillStyle = symbolColor;
+    ctx.font = 'bold 12px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(type, cx, cy - 3);
+  }
+
+  if (type === 'NAND' || type === 'NOR' || type === 'XNOR') {
+    const bubbleX = w * (type === 'NAND' ? 0.58 : type === 'NOR' ? 0.58 : 0.52);
+    const bubbleY = cy;
+    ctx.strokeStyle = symbolColor;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(bubbleX, bubbleY, 6, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+function drawJunction(j) {
+  const signalOn = STATE.wires.some(w =>
+    (w.to.type === 'junction' && w.to.junctionId === j.id && wireSourceValue(w) === 1) ||
+    (w.from.type === 'junction' && w.from.junctionId === j.id && wireSourceValue(w) === 1)
+  );
+  ctx.beginPath();
+  ctx.fillStyle = signalOn ? '#22C55E' : '#94A3B8';
+  ctx.arc(j.x, j.y, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#0B1120';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+}
+
+// ---------- Main draw ----------
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Grid
+  ctx.strokeStyle = '#131B2E';
+  ctx.lineWidth = 1;
+  const step = 40;
+  ctx.beginPath();
+  for (let x = 0; x <= canvas.width; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); }
+  for (let y = 0; y <= canvas.height; y += step) { ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); }
+  ctx.stroke();
+
+  STATE.wires.forEach(drawWire);
+  STATE.junctions.forEach(drawJunction);
+  STATE.components.forEach(drawComponent);
+
+  if (STATE.tool === 'wire' && STATE.wireStart) {
+    const sp = endpointPos(STATE.wireStart);
+    if (sp) {
+      ctx.strokeStyle = STATE.wireBus ? '#A78BFA' : '#38BDF8';
+      ctx.lineWidth = STATE.wireBus ? 3 : 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(sp.x, sp.y);
+      ctx.lineTo(ctx._mx || sp.x, ctx._my || sp.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+}
+
+// ---------- Interaction ----------
+function getMousePos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = canvas.width / rect.width;
+  const scaleY = canvas.height / rect.height;
+  return {
+    x: (e.clientX - rect.left) * scaleX + wrapper.scrollLeft,
+    y: (e.clientY - rect.top) * scaleY + wrapper.scrollTop,
+  };
+}
+
+wrapper.addEventListener('contextmenu', e => {
+  const pos = getMousePos(e);
+  const comp = findCompAt(pos.x, pos.y);
+  if (comp) {
+    e.preventDefault();
+    STATE.labelTarget = comp.id;
+    const inp = document.getElementById('labelInput');
+    inp.value = comp.userLabel || comp.label;
+    document.getElementById('labelModal').style.display = 'flex';
+    inp.focus();
+    inp.select();
+  }
+});
+
+wrapper.addEventListener('mousemove', e => {
+  const pos = getMousePos(e);
+  ctx._mx = pos.x;
+  ctx._my = pos.y;
+
+  const comp = findCompAt(pos.x, pos.y);
+  STATE.hoverComp = comp ? comp.id : null;
+
+  if (STATE.dragBend) {
+    const w = STATE.wires.find(w => w.id === STATE.dragBend.wireId);
+    if (w && w.bends[STATE.dragBend.bendIndex]) {
+      w.bends[STATE.dragBend.bendIndex].x = pos.x - STATE.dragBend.offsetX;
+      w.bends[STATE.dragBend.bendIndex].y = pos.y - STATE.dragBend.offsetY;
+    }
+    draw();
+    return;
+  }
+  if (STATE.dragJun) {
+    const j = getJun(STATE.dragJun.junctionId);
+    if (j) { j.x = pos.x - STATE.dragJun.offsetX; j.y = pos.y - STATE.dragJun.offsetY; }
+    draw();
+    return;
+  }
+  if (STATE.drag) {
+    const c = getComp(STATE.drag.compId);
+    if (c) { c.x = pos.x - STATE.drag.offsetX; c.y = pos.y - STATE.drag.offsetY; }
+    draw();
+    return;
+  }
+
+  canvas.style.cursor = comp ? 'move' : 'crosshair';
+  draw();
+});
+
+wrapper.addEventListener('mousedown', e => {
+  if (e.button !== 0) return;
+  const pos = getMousePos(e);
+  const comp = findCompAt(pos.x, pos.y);
+  const jack = findJunctionAt(pos.x, pos.y);
+
+  if (GATE_DEFS[STATE.tool] || COMP_DEFS[STATE.tool]) {
+    const c = createComponent(STATE.tool, pos.x, pos.y);
+    STATE.components.push(c);
+    STATE.wireStart = null;
+    draw();
+    updateCounts();
+    return;
+  }
+
+  if (STATE.tool === 'junction') {
+    if (jack) removeJunction(jack.id);
+    else STATE.junctions.push({ id: newId(), x: pos.x, y: pos.y, value: 0 });
+    draw();
+    updateCounts();
+    return;
+  }
+
+  if (STATE.tool === 'delete') {
+    if (comp) { removeComp(comp.id); }
+    else if (jack) { removeJunction(jack.id); }
+    else {
+      STATE.wires = STATE.wires.filter(w => !wireHit(w, pos.x, pos.y));
+    }
+    draw();
+    updateCounts();
+    return;
+  }
+
+  if (STATE.tool === 'wire') {
+    if (!STATE.wireStart) {
+      if (comp) {
+        const pin = findPinAt(comp, pos.x, pos.y);
+        if (pin && pin.side === 'output') {
+          STATE.wireStart = { type: 'comp', compId: comp.id, side: 'output', pinIndex: pin.index };
+        }
+      } else if (jack) {
+        STATE.wireStart = { type: 'junction', junctionId: jack.id, side: 'output' };
+      }
+    } else {
+      let target = null;
+      if (comp) {
+        const pin = findPinAt(comp, pos.x, pos.y);
+        if (pin && pin.side === 'input') {
+          target = { type: 'comp', compId: comp.id, side: 'input', pinIndex: pin.index };
+        }
+      } else if (jack) {
+        target = { type: 'junction', junctionId: jack.id, side: 'input' };
+      }
+
+      if (target) {
+        const sameNode = endpointsEqual(STATE.wireStart, target);
+        const dup = STATE.wires.some(w => endpointsEqual(w.from, STATE.wireStart) && endpointsEqual(w.to, target));
+        if (!sameNode && !dup) {
+          STATE.wires.push({
+            id: newId(),
+            from: STATE.wireStart,
+            to: target,
+            bends: [],
+            isBus: STATE.wireBus,
+          });
+        }
+      }
+      STATE.wireStart = null;
+    }
+    draw();
+    updateCounts();
+    return;
+  }
+
+  if (STATE.tool === 'select') {
+    const bend = findBendAt(pos.x, pos.y);
+    if (bend) {
+      const w = STATE.wires.find(w => w.id === bend.wireId);
+      const b = w.bends[bend.bendIndex];
+      STATE.dragBend = { wireId: bend.wireId, bendIndex: bend.bendIndex, offsetX: pos.x - b.x, offsetY: pos.y - b.y };
+      return;
+    }
+    if (comp) {
+      const now = Date.now();
+      if (STATE.lastClickComp === comp.id && now - STATE.lastClickTime < 300) {
+        if (comp.kind === 'switch' || comp.kind === 'port_in') {
+          comp.value = 1 - comp.value;
+          draw();
+          STATE.lastClickComp = null;
+          return;
+        }
+      }
+      STATE.lastClickComp = comp.id;
+      STATE.lastClickTime = now;
+      STATE.drag = { compId: comp.id, offsetX: pos.x - comp.x, offsetY: pos.y - comp.y };
+      draw();
+      return;
+    }
+    if (jack) {
+      STATE.dragJun = { junctionId: jack.id, offsetX: pos.x - jack.x, offsetY: pos.y - jack.y };
+      return;
+    }
+    for (const w of STATE.wires) {
+      if (wireHit(w, pos.x, pos.y)) {
+        if (!w.bends) w.bends = [];
+        w.bends.push({ x: pos.x, y: pos.y });
+        draw();
+        return;
+      }
+    }
+    draw();
+  }
+});
+
+wrapper.addEventListener('mouseup', () => {
+  STATE.drag = null;
+  STATE.dragJun = null;
+  STATE.dragBend = null;
+});
+
+function endpointsEqual(a, b) {
+  if (a.type !== b.type) return false;
+  if (a.type === 'comp') return a.compId === b.compId && a.pinIndex === b.pinIndex;
+  return a.junctionId === b.junctionId;
+}
+
+function wireHit(w, mx, my) {
+  const pts = wireSegments(w);
+  if (!pts) return false;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i], p1 = pts[i + 1];
+    const cp1x = p0.x + WIRE_CURVE, cp1y = p0.y;
+    const cp2x = p1.x - WIRE_CURVE, cp2y = p1.y;
+    for (let t = 0; t <= 1; t += 0.05) {
+      const x = Math.pow(1-t,3)*p0.x + 3*Math.pow(1-t,2)*t*cp1x + 3*(1-t)*t*t*cp2x + t*t*t*p1.x;
+      const y = Math.pow(1-t,3)*p0.y + 3*Math.pow(1-t,2)*t*cp1y + 3*(1-t)*t*t*cp2y + t*t*t*p1.y;
+      if (Math.hypot(x - mx, y - my) < 9) return true;
+    }
+  }
+  return false;
+}
+
+// ---------- Palette ----------
+function makePaletteButton(container, type, label, dotClass, onClick) {
+  const btn = document.createElement('button');
+  const dot = dotClass ? `<span class="pin-dot ${dotClass}"></span>` : '';
+  btn.innerHTML = `${dot}${label}`;
+  btn.title = label;
+  btn.onclick = () => {
+    document.querySelectorAll('.palette button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    onClick();
+    updateToolUI();
+    draw();
+  };
+  container.appendChild(btn);
+}
+
+function buildPalette() {
+  const gateEl = document.getElementById('paletteGates');
+  const ioEl = document.getElementById('paletteIO');
+  const wireEl = document.getElementById('paletteWires');
+
+  Object.keys(GATE_DEFS).forEach(t => makePaletteButton(gateEl, t, t, 'output', () => STATE.tool = t));
+
+  const comps = [
+    ['switch', 'Switch', 'output'],
+    ['const0', 'Const 0', 'output'],
+    ['const1', 'Const 1', 'output'],
+    ['led', 'LED', 'input'],
+    ['port_in', 'Input', 'output'],
+    ['port_out', 'Output', 'input'],
+  ];
+  comps.forEach(([t, label, dot]) => makePaletteButton(ioEl, t, label, dot, () => STATE.tool = t));
+
+  makePaletteButton(wireEl, 'wire', 'Wire', 'output', () => { STATE.tool = 'wire'; STATE.wireBus = false; });
+  makePaletteButton(wireEl, 'bus', 'Bus', 'bus', () => { STATE.tool = 'wire'; STATE.wireBus = true; });
+  makePaletteButton(wireEl, 'junction', 'Junction', null, () => { STATE.tool = 'junction'; });
+}
+
+function updateToolUI() {
+  const t = STATE.tool;
+  document.getElementById('toolSelect').classList.toggle('active', t === 'select');
+  document.getElementById('toolWire').classList.toggle('active', t === 'wire');
+  document.getElementById('toolJunction').classList.toggle('active', t === 'junction');
+  document.getElementById('toolDelete').classList.toggle('active', t === 'delete');
+  if (t !== 'wire') STATE.wireBus = false;
+}
+
+function setTool(t) {
+  STATE.tool = t;
+  STATE.wireStart = null;
+  STATE.wireBus = false;
+  document.querySelectorAll('.palette button').forEach(b => b.classList.remove('active'));
+  updateToolUI();
+  draw();
+}
+document.getElementById('toolSelect').onclick = () => setTool('select');
+document.getElementById('toolWire').onclick = () => setTool('wire');
+document.getElementById('toolJunction').onclick = () => setTool('junction');
+document.getElementById('toolDelete').onclick = () => setTool('delete');
+
+document.getElementById('btnRun').onclick = () => {
+  STATE.running = !STATE.running;
+  document.getElementById('btnRun').classList.toggle('active', STATE.running);
+  document.getElementById('simStatus').textContent = STATE.running ? 'Running' : 'Stopped';
+  if (STATE.running) runLoop();
+  draw();
+};
+document.getElementById('btnStep').onclick = () => { stepSimulation(); draw(); };
+document.getElementById('btnClear').onclick = () => {
+  STATE.running = false;
+  document.getElementById('btnRun').classList.remove('active');
+  document.getElementById('simStatus').textContent = 'Stopped';
+  STATE.components = [];
+  STATE.wires = [];
+  STATE.junctions = [];
+  STATE.nextId = 1;
+  STATE.wireStart = null;
+  draw();
+  updateCounts();
+};
+
+document.getElementById('btnSave').onclick = () => {
+  document.getElementById('saveModal').style.display = 'flex';
+  document.getElementById('saveName').focus();
+};
+document.getElementById('btnSaveCancel').onclick = () => {
+  document.getElementById('saveModal').style.display = 'none';
+};
+document.getElementById('btnSaveConfirm').onclick = () => {
+  const name = document.getElementById('saveName').value || 'circuit.json';
+  const data = { version: 2, components: STATE.components, wires: STATE.wires, junctions: STATE.junctions, nextId: STATE.nextId };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  URL.revokeObjectURL(url);
+  document.getElementById('saveModal').style.display = 'none';
+};
+
+document.getElementById('btnLoad').onclick = () => {
+  document.getElementById('loadModal').style.display = 'flex';
+};
+document.getElementById('btnLoadCancel').onclick = () => {
+  document.getElementById('loadModal').style.display = 'none';
+};
+document.getElementById('loadFile').onchange = (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const data = JSON.parse(ev.target.result);
+      if (!data.components || !data.wires) throw new Error('Invalid circuit file');
+      STATE.components = data.components.map(c => ({
+        ...c, inputs: c.inputs || [], outputs: c.outputs || [], userLabel: c.userLabel || '',
+      }));
+      STATE.wires = data.wires || [];
+      STATE.junctions = data.junctions || [];
+      STATE.nextId = data.nextId || (Math.max(0, ...STATE.components.map(c => c.id), ...STATE.junctions.map(j => j.id), 0) + 1);
+      STATE.running = false;
+      document.getElementById('btnRun').classList.remove('active');
+      document.getElementById('simStatus').textContent = 'Stopped';
+      draw(); updateCounts();
+    } catch (err) {
+      alert('Failed to load circuit: ' + err.message);
+    }
+    document.getElementById('loadModal').style.display = 'none';
+    e.target.value = '';
+  };
+  reader.readAsText(file);
+};
+
+document.getElementById('btnLabelCancel').onclick = () => {
+  document.getElementById('labelModal').style.display = 'none';
+};
+document.getElementById('btnLabelConfirm').onclick = () => {
+  const val = document.getElementById('labelInput').value.trim();
+  const c = getComp(STATE.labelTarget);
+  if (c) c.userLabel = val;
+  document.getElementById('labelModal').style.display = 'none';
+  draw();
+};
+
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.onclick = (e) => { if (e.target === m) m.style.display = 'none'; };
+});
+
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'Escape') { setTool('select'); }
+  else if (e.key === ' ') { e.preventDefault(); document.getElementById('btnRun').click(); }
+  else if ((e.key === 's' || e.key === 'S') && !e.ctrlKey && !e.metaKey) { document.getElementById('btnStep').click(); }
+  else if (e.key === 'x' || e.key === 'X') { setTool('delete'); }
+  else if (e.key === 'w' || e.key === 'W') { setTool('wire'); }
+  else if (e.key === 'j' || e.key === 'J') { setTool('junction'); }
+  else if (e.key === 'v' || e.key === 'V') { setTool('select'); }
+  else if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (STATE.hoverComp) removeComp(STATE.hoverComp);
+    draw(); updateCounts();
+  }
+});
+
+function updateCounts() {
+  document.getElementById('gateCount').textContent = STATE.components.length;
+  document.getElementById('wireCount').textContent = STATE.wires.length;
+  document.getElementById('juncCount').textContent = STATE.junctions.length;
+}
+
+buildPalette();
+updateToolUI();
+draw();
+updateCounts();
+</script>
+</body>
+</html>
