@@ -288,13 +288,13 @@ const PIN_R = 5;
 const WIRE_CURVE = 40;
 
 const GATE_DEFS = {
-  AND:  { label: 'AND',  inputs: 2, fn: (a, b) => a & b },
-  OR:   { label: 'OR',   inputs: 2, fn: (a, b) => a | b },
-  NOT:  { label: 'NOT',  inputs: 1, fn: (a) => 1 - a },
-  NAND: { label: 'NAND', inputs: 2, fn: (a, b) => 1 - (a & b) },
-  NOR:  { label: 'NOR',  inputs: 2, fn: (a, b) => 1 - (a | b) },
-  XOR:  { label: 'XOR',  inputs: 2, fn: (a, b) => a ^ b },
-  XNOR: { label: 'XNOR', inputs: 2, fn: (a, b) => 1 - (a ^ b) },
+  AND:  { label: 'AND',  inputs: 2, outputs: 1, fn: (a, b) => a & b },
+  OR:   { label: 'OR',   inputs: 2, outputs: 1, fn: (a, b) => a | b },
+  NOT:  { label: 'NOT',  inputs: 1, outputs: 1, fn: (a) => 1 - a },
+  NAND: { label: 'NAND', inputs: 2, outputs: 1, fn: (a, b) => 1 - (a & b) },
+  NOR:  { label: 'NOR',  inputs: 2, outputs: 1, fn: (a, b) => 1 - (a | b) },
+  XOR:  { label: 'XOR',  inputs: 2, outputs: 1, fn: (a, b) => a ^ b },
+  XNOR: { label: 'XNOR', inputs: 2, outputs: 1, fn: (a, b) => 1 - (a ^ b) },
 };
 
 const COMP_DEFS = {
@@ -849,8 +849,8 @@ function getMousePos(e) {
   const scaleX = canvas.width / rect.width;
   const scaleY = canvas.height / rect.height;
   return {
-    x: (e.clientX - rect.left) * scaleX + wrapper.scrollLeft,
-    y: (e.clientY - rect.top) * scaleY + wrapper.scrollTop,
+    x: (e.clientX - rect.left) * scaleX,
+    y: (e.clientY - rect.top) * scaleY,
   };
 }
 
@@ -1161,6 +1161,7 @@ document.getElementById('loadFile').onchange = (e) => {
       STATE.components = data.components.map(c => ({
         ...c, inputs: c.inputs || [], outputs: c.outputs || [], userLabel: c.userLabel || '',
       }));
+      STATE.components.forEach(c => { if (c.kind === 'gate' && c.outputs.length === 0) c.outputs = [0]; });
       STATE.wires = data.wires || [];
       STATE.junctions = data.junctions || [];
       STATE.nextId = data.nextId || (Math.max(0, ...STATE.components.map(c => c.id), ...STATE.junctions.map(j => j.id), 0) + 1);
